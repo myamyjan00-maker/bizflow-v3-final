@@ -8,6 +8,7 @@ import Reports from './pages/Reports'
 import BankTracker from './pages/BankTracker'
 import Expenses from './pages/Expenses'
 import Commissions from './pages/Commissions'
+import PersonalAccounts from './pages/PersonalAccounts'
 import Settings from './pages/Settings'
 import { Toasts, useToast } from './components/UI'
 import { LogoFull } from './components/Logo'
@@ -19,7 +20,8 @@ const NAV = [
   { id: 'banks',     icon: 'bank',      label: '银行追踪' },
   { id: 'reports',   icon: 'report',    label: '报表' },
   { id: 'expenses',  icon: 'receipt',   label: '费用 & Claim', adminOnly: true },
-  { id: 'commissions', icon: 'users',   label: '佣金',        adminOnly: true },
+  { id: 'personal',  icon: 'users',     label: '个人户口',    adminOnly: true },
+  { id: 'commissions', icon: 'coins',   label: '佣金',        adminOnly: true },
   { id: 'finance',   icon: 'wallet',    label: '财务',        adminOnly: true },
   { id: 'settings',  icon: 'settings',  label: '设置',        adminOnly: true },
 ]
@@ -154,6 +156,7 @@ export default function App() {
             {page === 'banks' && <BankTracker currentUser={currentUser} onNavigate={goTo} />}
             {page === 'reports' && <Reports currentUser={currentUser} onNavigate={goTo} />}
             {page === 'expenses' && isAdmin && <Expenses currentUser={currentUser} toast={toast} />}
+            {page === 'personal' && isAdmin && <PersonalAccounts currentUser={currentUser} toast={toast} />}
             {page === 'commissions' && isAdmin && <Commissions currentUser={currentUser} toast={toast} />}
             {page === 'finance' && isAdmin && <Finance currentUser={currentUser} onNavigate={goTo} toast={toast} />}
             {page === 'settings' && isAdmin && <Settings currentUser={currentUser} toast={toast} />}
