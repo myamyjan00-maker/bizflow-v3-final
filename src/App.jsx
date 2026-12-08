@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { supabase } from './lib/supabase'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Cases from './pages/Cases'
@@ -10,6 +11,13 @@ import Expenses from './pages/Expenses'
 import Commissions from './pages/Commissions'
 import PersonalAccounts from './pages/PersonalAccounts'
 import Settings from './pages/Settings'
+import HubInbox from './pages/hub/HubInbox'
+import HubTasks from './pages/hub/HubTasks'
+import HubHandover from './pages/hub/HubHandover'
+import HubPeople from './pages/hub/HubPeople'
+import HubLanguage from './pages/hub/HubLanguage'
+import { useHubLang } from './lib/i18n'
+import { canUseHub, isHubAdmin } from './lib/hub'
 import { Toasts, useToast } from './components/UI'
 import { LogoFull } from './components/Logo'
 import Icon from './components/Icons'
@@ -24,6 +32,15 @@ const NAV = [
   { id: 'commissions', icon: 'coins',   label: '佣金',        adminOnly: true },
   { id: 'finance',   icon: 'wallet',    label: '财务',        adminOnly: true },
   { id: 'settings',  icon: 'settings',  label: '设置',        adminOnly: true },
+]
+
+// Communication Hub：老板 + 员工可用；Agent / viewer 看不到（数据库 RLS 也会拒绝）
+const HUB_NAV = [
+  { id: 'hub_inbox',    icon: 'report',   key: 'nav_inbox',    adminOnly: true },
+  { id: 'hub_tasks',    icon: 'check',    key: 'nav_tasks' },
+  { id: 'hub_handover', icon: 'arrow',    key: 'nav_handover' },
+  { id: 'hub_people',   icon: 'users',    key: 'nav_people',   adminOnly: true },
+  { id: 'hub_language', icon: 'settings', key: 'nav_language' },
 ]
 
 export default function App() {
@@ -41,6 +58,34 @@ export default function App() {
   const [globalSearch, setGlobalSearch] = useState('')
   const [dark, setDark] = useState(() => localStorage.getItem('ssm_v3_dark') === 'true')
   const { toasts, toast } = useToast()
+  const hub = useHubLang(currentUser)
+  const [hubTaskId, setHubTaskId] = useState(null)
+  const isStaff = currentUser?.role === 'staff'
+
+  // 同一个浏览器的分页共用一个登录：别的分页换了账号或退出时，这里的画面身份就不准了。
+  // 发现登录身份和画面上的账号不一致，就清掉画面身份，要求重新登录，避免以 A 的画面做 B 的操作。
+  useEffect(() => {
+    if (!currentUser) return
+    const check = (session) => {
+      if (!session || session.user?.id !== currentUser.auth_id) {
+        sessionStorage.removeItem('ssm_v3_user')
+        setCurrentUser(null)
+        alert('登录身份已在另一个分页变更，请重新登录。\nSesi log masuk telah bertukar di tab lain. Sila log masuk semula.')
+      }
+    }
+    supabase.auth.getSession().then(({ data }) => check(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) check(session)
+    })
+    const onFocus = () => supabase.auth.getSession().then(({ data }) => check(data.session))
+    window.addEventListener('focus', onFocus)
+    return () => { sub.subscription.unsubscribe(); window.removeEventListener('focus', onFocus) }
+  }, [currentUser?.auth_id])
+
+  // 员工只有 Hub 页面
+  useEffect(() => {
+    if (isStaff && !page.startsWith('hub_')) setPage('hub_tasks')
+  }, [isStaff, page])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -49,14 +94,16 @@ export default function App() {
 
   const handleLogin = (user) => setCurrentUser(user)
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     sessionStorage.removeItem('ssm_v3_user')
     setCurrentUser(null)
+    await supabase.auth.signOut()
   }
 
   const goTo = (target, id, filter) => {
     if (target === 'case') { setCaseId(id); setPage('case') }
     else if (target === 'cases') { setCaseFilter(filter || null); setPage('cases') }
+    else if (target === 'hub_tasks') { setHubTaskId(id || null); setPage('hub_tasks') }
     else { setPage(target) }
     setSidebarOpen(false)
   }
@@ -64,7 +111,8 @@ export default function App() {
   if (!currentUser) return <Login onLogin={handleLogin} />
 
   const isAdmin = ['super_admin', 'admin'].includes(currentUser.role)
-  const nav = NAV.filter(n => !n.adminOnly || isAdmin)
+  const nav = isStaff ? [] : NAV.filter(n => !n.adminOnly || isAdmin)
+  const hubNav = canUseHub(currentUser) ? HUB_NAV.filter(n => !n.adminOnly || isHubAdmin(currentUser)) : []
 
   const submitSearch = (e) => {
     e.preventDefault()
@@ -101,6 +149,20 @@ export default function App() {
                 </button>
               )
             })}
+            {hubNav.length > 0 && (
+              <>
+                <p className="px-3 pt-5 pb-1 text-[10px] font-bold tracking-widest text-slate-500">COMMUNICATION HUB</p>
+                {hubNav.map(n => (
+                  <button key={n.id} onClick={() => goTo(n.id)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      page === n.id ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    }`}>
+                    <Icon name={n.icon} size={18} />
+                    {hub.t(n.key)}
+                  </button>
+                ))}
+              </>
+            )}
             {nav.some(n => n.id === 'settings') && (
               <>
                 <p className="px-3 pt-5 pb-1 text-[10px] font-bold tracking-widest text-slate-500">SYSTEM</p>
@@ -144,17 +206,17 @@ export default function App() {
             {page === 'case' && (
               <button onClick={() => setPage('cases')} className="text-sm text-slate-500 hover:text-teal-600 transition-colors whitespace-nowrap">← 案件列表</button>
             )}
-            <form onSubmit={submitSearch} className="flex-1 max-w-xl relative">
+            {!isStaff && <form onSubmit={submitSearch} className="flex-1 max-w-xl relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><Icon name="search" size={16} /></span>
               <input value={globalSearch} onChange={e => setGlobalSearch(e.target.value)}
                 placeholder="搜索 案件编号、公司、Owner、IC…（按 Enter）"
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-teal-500 focus:outline-none" />
-            </form>
+            </form>}
             <div className="ml-auto hidden sm:block text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-2">{today}</div>
           </header>
 
           <main className="flex-1 p-4 md:p-6 max-w-7xl mx-auto w-full">
-            {page === 'dashboard' && <Dashboard currentUser={currentUser} onNavigate={goTo} />}
+            {page === 'dashboard' && !isStaff && <Dashboard currentUser={currentUser} onNavigate={goTo} />}
             {page === 'cases' && <Cases currentUser={currentUser} onNavigate={goTo} initialFilter={caseFilter} toast={toast} />}
             {page === 'case' && caseId && <CaseDetail caseId={caseId} currentUser={currentUser} onBack={() => setPage('cases')} toast={toast} />}
             {page === 'banks' && <BankTracker currentUser={currentUser} onNavigate={goTo} />}
@@ -164,6 +226,11 @@ export default function App() {
             {page === 'commissions' && isAdmin && <Commissions currentUser={currentUser} toast={toast} />}
             {page === 'finance' && isAdmin && <Finance currentUser={currentUser} onNavigate={goTo} toast={toast} />}
             {page === 'settings' && isAdmin && <Settings currentUser={currentUser} toast={toast} />}
+            {page === 'hub_inbox' && isHubAdmin(currentUser) && <HubInbox currentUser={currentUser} hub={hub} toast={toast} onNavigate={goTo} />}
+            {page === 'hub_tasks' && canUseHub(currentUser) && <HubTasks currentUser={currentUser} hub={hub} toast={toast} initialTaskId={hubTaskId} onNavigate={goTo} />}
+            {page === 'hub_handover' && canUseHub(currentUser) && <HubHandover currentUser={currentUser} hub={hub} toast={toast} onNavigate={goTo} />}
+            {page === 'hub_people' && isHubAdmin(currentUser) && <HubPeople currentUser={currentUser} hub={hub} toast={toast} />}
+            {page === 'hub_language' && canUseHub(currentUser) && <HubLanguage currentUser={currentUser} hub={hub} toast={toast} />}
           </main>
         </div>
 
