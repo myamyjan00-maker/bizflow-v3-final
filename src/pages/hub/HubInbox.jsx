@@ -265,6 +265,12 @@ function ReplyBox({ sel, source, contact, accounts, t, toast, onSent }) {
         window.open(`https://wa.me/${wa}?text=${encodeURIComponent(text.trim())}`, '_blank', 'noopener')
         await record()
         toast(t('reply_recorded'))
+      } else if (sel.platform === 'whatsapp') {
+        // 群组或没有号码：打开 WhatsApp 选择聊天对象（内容已填好），同时复制一份备用
+        window.open(`https://wa.me/?text=${encodeURIComponent(text.trim())}`, '_blank', 'noopener')
+        await copy()
+        await record()
+        toast(t('wa_group_sent', { name: source?.name || contact?.name || '' }))
       } else {
         await copy()
         await record()
@@ -280,10 +286,10 @@ function ReplyBox({ sel, source, contact, accounts, t, toast, onSent }) {
       <p className="text-xs font-medium text-slate-500">{t('reply')} · {contact?.name || source?.name || ''}</p>
       <Textarea rows={3} value={text} onChange={setText} placeholder={t('reply_ph')} />
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-[11px] text-slate-400 flex-1">{sel.platform === 'whatsapp' && wa ? t('wa_hint') : ''}</p>
+        <p className="text-[11px] text-slate-400 flex-1">{sel.platform === 'whatsapp' ? (wa ? t('wa_hint') : t('wa_group_hint')) : ''}</p>
         <button disabled={busy || !text.trim()} onClick={send}
           className="px-4 py-2 rounded-lg text-sm bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50">
-          {sel.platform === 'whatsapp' ? (wa ? `🟢 ${t('send_whatsapp')}` : `📋 ${t('copy_text')}`) : `💬 ${t('copy_wechat')}`}
+          {sel.platform === 'whatsapp' ? (wa ? `🟢 ${t('send_whatsapp')}` : `🟢 ${t('send_wa_group')}`) : `💬 ${t('copy_wechat')}`}
         </button>
       </div>
     </div>
