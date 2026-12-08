@@ -81,6 +81,18 @@ const D = {
   file_too_big:     { zh: '文件超过 10MB', ms: 'Fail melebihi 10MB', en: 'File is over 10MB' },
   file_bad_type:    { zh: '只接受图片、PDF、Word', ms: 'Hanya gambar, PDF, Word', en: 'Only images, PDF, Word' },
 
+  reply:            { zh: '回复', ms: 'Balas', en: 'Reply' },
+  reply_ph:         { zh: '写下回复内容…', ms: 'Tulis balasan…', en: 'Write a reply…' },
+  send_whatsapp:    { zh: '用 WhatsApp 发送', ms: 'Hantar melalui WhatsApp', en: 'Send via WhatsApp' },
+  copy_text:        { zh: '复制回复内容', ms: 'Salin balasan', en: 'Copy reply' },
+  copy_wechat:      { zh: '复制，去微信发送', ms: 'Salin untuk WeChat', en: 'Copy for WeChat' },
+  reply_recorded:   { zh: '回复已记录到对话', ms: 'Balasan direkodkan', en: 'Reply recorded' },
+  reply_copied:     { zh: '已复制，请到微信贴上发送；回复已记录', ms: 'Disalin; tampal di WeChat. Balasan direkodkan', en: 'Copied — paste it in WeChat. Reply recorded' },
+  no_wa_number:     { zh: '这个联系人没有 WhatsApp 号码（或是群组），已改为复制内容', ms: 'Tiada nombor WhatsApp; teks disalin', en: 'No WhatsApp number (or a group); text copied instead' },
+  wa_hint:          { zh: 'WhatsApp 会打开并填好内容，按发送即可', ms: 'WhatsApp akan dibuka dengan teks; tekan hantar', en: 'WhatsApp opens with the text filled in — press send' },
+  thread:           { zh: '对话记录', ms: 'Perbualan', en: 'Conversation' },
+  sent_by_us:       { zh: '我方回复', ms: 'Balasan kami', en: 'Our reply' },
+
   // 任务
   tasks_title:      { zh: '任务中心', ms: 'Pusat Tugasan', en: 'Task Center' },
   tasks_sub:        { zh: '交待、确认接收、进度、审核', ms: 'Arahan, terima, kemajuan, semakan', en: 'Assign, accept, progress, review' },

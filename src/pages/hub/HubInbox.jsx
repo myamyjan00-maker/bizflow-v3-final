@@ -13,6 +13,7 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
   const { t, lang, settings } = hub
   const [messages, setMessages] = useState([])
   const [contacts, setContacts] = useState([])
+  const [accounts, setAccounts] = useState([])
   const [sources, setSources] = useState([])
   const [cases, setCases] = useState([])
   const [directory, setDirectory] = useState([])
@@ -29,15 +30,17 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
 
   const load = async () => {
     setLoading(true)
-    const [{ data: m }, { data: c }, { data: s }, { data: cs }, dir] = await Promise.all([
+    const [{ data: m }, { data: c }, { data: s }, { data: cs }, dir, { data: ac }] = await Promise.all([
       supabase.from('communication_messages')
-        .select('id, platform, source_id, contact_id, direction, message_content, original_language, occurred_at, received_at, case_id, task_id, capture_method, status, corrects_message_id, created_by')
+        .select('id, platform, source_id, contact_id, direction, message_content, original_language, occurred_at, received_at, sent_at, case_id, task_id, capture_method, status, corrects_message_id, created_by')
         .order('received_at', { ascending: false }).limit(300),
       supabase.from('communication_contacts').select('id, code, name, role, preferred_language, is_active').order('name'),
       supabase.from('communication_sources').select('id, platform, type, name, contact_id').order('name'),
       supabase.from('cases').select('id, case_no, ssm(ssm_name)').order('created_at', { ascending: false }),
       loadDirectory(),
+      supabase.from('communication_accounts').select('id, contact_id, platform, handle'),
     ])
+    setAccounts(ac || [])
     const msgs = m || []
     setMessages(msgs); setContacts(c || []); setSources(s || []); setCases(cs || []); setDirectory(dir)
     const ids = msgs.map(x => x.id)
@@ -56,6 +59,7 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
   const caseById = useMemo(() => Object.fromEntries(cases.map(c => [c.id, c])), [cases])
 
   const filtered = messages.filter(m => {
+    if (m.direction === 'outbound') return false
     if (platform !== 'all' && m.platform !== platform) return false
     if (status !== 'all' && m.status !== status) return false
     if (who !== 'all' && contactById[m.contact_id]?.role !== who) return false
@@ -67,6 +71,10 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
     return true
   })
   const sel = messages.find(m => m.id === selId)
+  const thread = sel ? messages
+    .filter(m => sel.source_id ? m.source_id === sel.source_id : (m.contact_id && m.contact_id === sel.contact_id))
+    .sort((a, b) => new Date(a.occurred_at || a.received_at) - new Date(b.occurred_at || b.received_at))
+    .slice(-20) : []
   const counts = { unprocessed: messages.filter(m => m.status === 'unprocessed').length }
 
   const update = async (id, patch) => {
@@ -156,6 +164,24 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
                   ))}
                 </div>
               )}
+              {thread.length > 1 && (
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 p-3 space-y-2 max-h-72 overflow-y-auto">
+                  <p className="text-xs font-medium text-slate-500">{t('thread')}</p>
+                  {thread.map(m => (
+                    <div key={m.id} className={`flex ${m.direction === 'outbound' ? 'justify-end' : 'justify-start'}`}>
+                      <div onClick={() => m.direction !== 'outbound' && setSelId(m.id)}
+                        className={`max-w-[85%] rounded-xl px-3 py-2 text-sm whitespace-pre-wrap break-words cursor-pointer ${m.direction === 'outbound' ? 'bg-teal-600 text-white' : m.id === sel.id ? 'bg-white dark:bg-slate-900 ring-2 ring-teal-500' : 'bg-white dark:bg-slate-900'}`}>
+                        {m.message_content}
+                        <p className={`text-[10px] mt-1 ${m.direction === 'outbound' ? 'text-teal-100' : 'text-slate-400'}`}>
+                          {m.direction === 'outbound' && `${t('sent_by_us')} · `}{fmtDT(m.sent_at || m.occurred_at || m.received_at, lang)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <ReplyBox sel={sel} source={sourceById[sel.source_id]} contact={contactById[sel.contact_id]}
+                accounts={accounts} t={t} toast={toast} onSent={load} />
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <Field label={t('link_case')}>
                   <Sel value={sel.case_id || ''} onChange={v => update(sel.id, { case_id: v || null })}
@@ -191,6 +217,75 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
         <TaskForm sourceMessage={taskFrom} directory={directory} cases={cases} t={t} toast={toast}
           onClose={() => setTaskFrom(null)} onSaved={() => { setTaskFrom(null); load() }} />
       )}
+    </div>
+  )
+}
+
+// 回复：WhatsApp 打开并预填内容（由你按发送）；微信复制内容。两种都记录为我方回复。
+function waNumber(handle) {
+  const d = (handle || '').replace(/\D/g, '')
+  if (!d) return null
+  if (d.startsWith('60')) return d
+  if (d.startsWith('0')) return `6${d}`
+  return d
+}
+
+function ReplyBox({ sel, source, contact, accounts, t, toast, onSent }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setText('') }, [sel.id])
+
+  const isGroup = source?.type === 'group'
+  const wa = !isGroup && sel.platform === 'whatsapp'
+    ? waNumber(accounts.find(a => a.contact_id === sel.contact_id && a.platform === 'whatsapp')?.handle)
+    : null
+
+  const record = async () => {
+    const { error } = await supabase.from('communication_messages').insert({
+      platform: sel.platform, source_id: sel.source_id, contact_id: sel.contact_id,
+      direction: 'outbound', message_content: text.trim(), original_language: guessLang(text),
+      capture_method: 'manual', sent_at: new Date().toISOString(), status: 'archived', case_id: sel.case_id,
+    })
+    if (error) throw error
+    if (sel.status === 'unprocessed') {
+      await supabase.from('communication_messages').update({ status: 'archived' }).eq('id', sel.id)
+    }
+  }
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text.trim()); return true } catch { return false }
+  }
+
+  const send = async () => {
+    if (!text.trim()) { toast(t('required'), 'error'); return }
+    setBusy(true)
+    try {
+      if (sel.platform === 'whatsapp' && wa) {
+        // 先打开窗口再写记录，避免浏览器拦截弹窗
+        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(text.trim())}`, '_blank', 'noopener')
+        await record()
+        toast(t('reply_recorded'))
+      } else {
+        await copy()
+        await record()
+        toast(sel.platform === 'whatsapp' ? t('no_wa_number') : t('reply_copied'))
+      }
+      setText(''); onSent()
+    } catch (e) { toast(`${t('failed')}: ${errMsg(e)}`, 'error') }
+    setBusy(false)
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+      <p className="text-xs font-medium text-slate-500">{t('reply')} · {contact?.name || source?.name || ''}</p>
+      <Textarea rows={3} value={text} onChange={setText} placeholder={t('reply_ph')} />
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-[11px] text-slate-400 flex-1">{sel.platform === 'whatsapp' && wa ? t('wa_hint') : ''}</p>
+        <button disabled={busy || !text.trim()} onClick={send}
+          className="px-4 py-2 rounded-lg text-sm bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50">
+          {sel.platform === 'whatsapp' ? (wa ? `🟢 ${t('send_whatsapp')}` : `📋 ${t('copy_text')}`) : `💬 ${t('copy_wechat')}`}
+        </button>
+      </div>
     </div>
   )
 }
