@@ -17,7 +17,7 @@ import HubHandover from './pages/hub/HubHandover'
 import HubPeople from './pages/hub/HubPeople'
 import HubLanguage from './pages/hub/HubLanguage'
 import { useHubLang } from './lib/i18n'
-import { canUseHub, isHubAdmin } from './lib/hub'
+import { canUseHub, isHubAdmin, HUB_ENABLED } from './lib/hub'
 import { Toasts, useToast } from './components/UI'
 import { LogoFull } from './components/Logo'
 import Icon from './components/Icons'
@@ -84,7 +84,7 @@ export default function App() {
 
   // 员工只有 Hub 页面
   useEffect(() => {
-    if (isStaff && !page.startsWith('hub_')) setPage('hub_tasks')
+    if (HUB_ENABLED && isStaff && !page.startsWith('hub_')) setPage('hub_tasks')
   }, [isStaff, page])
 
   useEffect(() => {

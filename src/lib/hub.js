@@ -3,7 +3,9 @@ import { supabase } from './supabase'
 export const HUB_BUCKET = 'communication-files'
 export const HUB_ROLES = ['super_admin', 'admin', 'staff']
 export const isHubAdmin = (u) => ['super_admin', 'admin'].includes(u?.role)
-export const canUseHub = (u) => HUB_ROLES.includes(u?.role)
+// Communication Hub 暂停使用：菜单和页面全部隐藏，数据库保留。要重新开启，改成 true。
+export const HUB_ENABLED = false
+export const canUseHub = (u) => HUB_ENABLED && HUB_ROLES.includes(u?.role)
 
 export const TASK_STATUSES = ['draft', 'pending_acceptance', 'in_progress', 'waiting_info', 'submitted_for_review', 'completed', 'cancelled']
 export const STATUS_COLORS = {
