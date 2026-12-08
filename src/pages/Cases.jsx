@@ -27,7 +27,7 @@ export default function Cases({ currentUser, onNavigate, initialFilter, toast })
     const [{ data: c }, { data: o }, { data: a }] = await Promise.all([
       supabase.from('cases').select('*, owners(name,ic,phone), ssm(ssm_name,reg_no,status), users!cases_agent_id_fkey(display_name)').order('created_at', { ascending: false }),
       supabase.from('owners').select('id,name,ic').order('name'),
-      supabase.from('users').select('*').eq('role', 'agent').eq('status', 'active'),
+      supabase.from('users').select('id, display_name').eq('role', 'agent').eq('status', 'active'),
     ])
     setCases(currentUser.role === 'agent' ? (c || []).filter(x => x.agent_id === currentUser.id) : (c || []))
     setOwners(o || [])

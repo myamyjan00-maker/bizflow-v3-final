@@ -3,7 +3,8 @@ import { supabase } from '../lib/supabase'
 import { CASE_STATUSES, CASE_STATUS_ICONS, BANKS, BANK_STATUSES, COST_CATEGORIES, FILE_CATS, TERMINATION_TYPES, DEPOSIT_RECOVERY_STATUSES, DEPOSIT_RECOVERY_TARGETS, PAYMENT_METHODS, fmt, fmtDateTime, fmtMoney } from '../lib/constants'
 import { CaseBadge, BankBadge, Modal, Field, Inp, Sel, InfoRow, Secret } from '../components/UI'
 import { generateBankReport, printBankReportPDF } from '../lib/reportGenerator'
-import { getFileUrl, uploadIcFile, uploadPrivateFile } from '../lib/fileUrl'
+import { getFileUrl, fileStoragePath, uploadIcFile, uploadPrivateFile } from '../lib/fileUrl'
+import { loadBankAccounts } from '../lib/bankAccounts'
 import PayerSelect from '../components/PayerSelect'
 
 const TABS = [
@@ -53,12 +54,14 @@ export default function CaseDetail({ caseId, currentUser, onBack, toast }) {
 
   useEffect(() => { loadAll() }, [caseId])
 
+  const bankQuery = (sid) => loadBankAccounts(currentUser, { ssmId: sid })
+
   const loadAll = async () => {
     setLoading(true)
     const [{ data: c }, { data: tl }, { data: b }, { data: d }, { data: co }, { data: f }, { data: acc }] = await Promise.all([
       supabase.from('cases').select('*, owners(*), ssm(*), users!cases_agent_id_fkey(display_name,id)').eq('id', caseId).single(),
       supabase.from('case_timeline').select('*, users(display_name)').eq('case_id', caseId).order('done_at', { ascending: true }),
-      supabase.from('bank_accounts').select('*').eq('ssm_id', caseId).order('created_at'),
+      bankQuery(caseId),
       supabase.from('deposits').select('*, bank_accounts(bank_name,account_no), company_accounts!account_id(name)').eq('ssm_id', caseId).order('created_at', { ascending: false }),
       supabase.from('case_costs').select('*').eq('case_id', caseId).order('created_at', { ascending: false }),
       supabase.from('files').select('*').eq('ssm_id', caseId).order('created_at', { ascending: false }),
@@ -67,7 +70,7 @@ export default function CaseDetail({ caseId, currentUser, onBack, toast }) {
     // bank_accounts uses ssm_id not case_id - try owner's ssm
     let bankData = b || []
     if (c?.ssm_id) {
-      const { data: bb } = await supabase.from('bank_accounts').select('*').eq('ssm_id', c.ssm_id).order('created_at')
+      const { data: bb } = await bankQuery(c.ssm_id)
       bankData = bb || []
     }
     let depositData = d || []
@@ -1600,8 +1603,7 @@ function DocsTab({ files, ssmId, ownerId, currentUser, toast, onReload }) {
         const path = `${ssmId}/${Date.now()}_${cat.replace(/\s/g, '_')}.${ext}`
         const { error: upErr } = await supabase.storage.from('ssm-files').upload(path, file)
         if (upErr) throw upErr
-        const { data: { publicUrl } } = supabase.storage.from('ssm-files').getPublicUrl(path)
-        await supabase.from('files').insert({ ssm_id: ssmId, owner_id: ownerId, category: cat, file_name: file.name, file_url: publicUrl, uploaded_by: currentUser.id })
+        await supabase.from('files').insert({ ssm_id: ssmId, owner_id: ownerId, category: cat, file_name: file.name, bucket: 'ssm-files', storage_path: path, file_url: null, uploaded_by: currentUser.id })
       }
       toast('上传成功'); onReload()
     } catch (err) { toast('上传失败: ' + err.message, 'error') }
@@ -1620,8 +1622,8 @@ function DocsTab({ files, ssmId, ownerId, currentUser, toast, onReload }) {
 
   const handleDelete = async (f) => {
     if (!window.confirm('确定删除？')) return
-    if (f.bucket && f.bucket !== 'ssm-files') await supabase.storage.from(f.bucket).remove([f.storage_path])
-    else await supabase.storage.from('ssm-files').remove([f.file_url.split('/ssm-files/')[1]])
+    const path = fileStoragePath(f)
+    if (path) await supabase.storage.from(f.bucket || 'ssm-files').remove([path])
     await supabase.from('files').delete().eq('id', f.id)
     toast('已删除', 'error'); onReload()
   }

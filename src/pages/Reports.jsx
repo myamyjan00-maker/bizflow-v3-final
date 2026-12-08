@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { loadBankAccounts } from '../lib/bankAccounts'
 import { fmt, fmtMoney, PAYMENT_METHODS } from '../lib/constants'
 
 const TABS = [
@@ -44,7 +45,7 @@ export default function Reports({ currentUser, onNavigate }) {
     setLoading(true)
     const [{ data: c }, { data: b }, { data: o }, { data: s }, { data: a }, { data: f }, { data: ca }, { data: tx }, { data: dep }, { data: rt }, { data: pay }] = await Promise.all([
       supabase.from('cases').select('*').order('created_at', { ascending: false }),
-      supabase.from('bank_accounts').select('*').order('created_at', { ascending: false }),
+      loadBankAccounts(currentUser, { ascending: false }),
       supabase.from('owners').select('id,name,ic,phone,email,address'),
       // 注意：这里仍需查 ezbiz_user_id / ezbiz_password 是因为「资料缺失」分析要判断有没有填。
       // 这是暂时的妥协——理想做法应该是用一个只回传布尔值的数据库视图，避免明文密码传到前端。
@@ -203,6 +204,7 @@ export default function Reports({ currentUser, onNavigate }) {
         // Bank issues
         caseBanks.forEach(b => {
           if (!b.account_no) issues.push({ type: 'bank', field: `${b.bank_name} — 账号未填`, severity: 'high' })
+          if (currentUser.role === 'agent') return   // Agent 看不到密码类字段，不做这几项检查
           if (!b.ob_password) issues.push({ type: 'bank', field: `${b.bank_name} — OB 密码未填`, severity: 'high' })
           if (!b.atm_card_no) issues.push({ type: 'bank', field: `${b.bank_name} — ATM 卡号未填`, severity: 'medium' })
           if (!b.atm_pin) issues.push({ type: 'bank', field: `${b.bank_name} — ATM PIN 未填`, severity: 'medium' })

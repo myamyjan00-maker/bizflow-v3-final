@@ -2,3 +2,4 @@ node_modules
 dist
 .env
 ssm-v3-project/
+.env.local

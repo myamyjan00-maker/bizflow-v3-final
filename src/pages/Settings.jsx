@@ -14,7 +14,7 @@ export default function Settings({ currentUser, toast }) {
   useEffect(() => { loadUsers() }, [])
 
   const loadUsers = async () => {
-    const { data } = await supabase.from('users').select('*').order('created_at')
+    const { data } = await supabase.from('users').select('id, username, display_name, role, status, auth_id, created_at').order('created_at')
     setUsers(data || [])
     setLoading(false)
   }

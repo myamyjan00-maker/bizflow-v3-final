@@ -24,7 +24,7 @@ export default function Login({ onLogin }) {
       // 2. 登入成功后，用 auth_id 反查 users 表拿到角色 / 显示名称
       const { data: profile, error: profileError } = await supabase
         .from('users')
-        .select('*')
+        .select('id, username, display_name, role, status, auth_id, created_at')
         .eq('auth_id', authData.user.id)
         .single()
 
