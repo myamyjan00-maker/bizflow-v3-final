@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { loadBankAccounts } from '../lib/bankAccounts'
 
 // 追踪的 8 家银行（名称要跟「银行户口」里选的 bank_name 一致）
 const TRACKED = ['RHB', 'Affin', 'Hong Leong', 'CIMB', 'BSN', 'Bank Muamalat', 'Maybank', 'AmBank']
@@ -40,7 +41,7 @@ export default function BankTracker({ currentUser, onNavigate }) {
     setLoading(true)
     const [{ data: c }, { data: b }, { data: s }, { data: o }, { data: a }] = await Promise.all([
       supabase.from('cases').select('id, case_no, ssm_id, owner_id, agent_id, status, termination_type').order('created_at', { ascending: false }),
-      supabase.from('bank_accounts').select('id, ssm_id, bank_name, status'),
+      loadBankAccounts(currentUser, { columns: 'id, ssm_id, bank_name, status' }),
       supabase.from('ssm').select('id, ssm_name'),
       supabase.from('owners').select('id, name'),
       supabase.from('users').select('id, display_name').eq('role', 'agent').eq('status', 'active'),

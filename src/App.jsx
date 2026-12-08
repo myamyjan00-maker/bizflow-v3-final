@@ -28,7 +28,11 @@ const NAV = [
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem('ssm_v3_user')) } catch { return null }
+    try {
+      const u = JSON.parse(sessionStorage.getItem('ssm_v3_user'))
+      if (u && 'password' in u) { delete u.password; sessionStorage.setItem('ssm_v3_user', JSON.stringify(u)) }
+      return u
+    } catch { return null }
   })
   const [page, setPage] = useState('dashboard')
   const [caseId, setCaseId] = useState(null)
