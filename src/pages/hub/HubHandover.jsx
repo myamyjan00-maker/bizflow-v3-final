@@ -89,7 +89,7 @@ export default function HubHandover({ currentUser, hub, toast, onNavigate }) {
                 {FIELDS.map(k => r[k] && (
                   <div key={k}>
                     <p className="text-[11px] font-medium text-slate-500 mb-1">{t(k)}</p>
-                    <BilingualText text={r[k]} lang={r.language} readerLang={lang} translation={tr[`${r.id}:${k}`]} settings={settings} t={t} />
+                    <BilingualText text={r[k]} lang={r.language} readerLang={lang} translation={tr[`${r.id}:${k}`]} settings={settings} t={t} entityType="handover" entityId={r.id} field={k} admin={admin} />
                   </div>
                 ))}
               </div>

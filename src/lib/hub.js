@@ -71,12 +71,37 @@ export async function loadDirectory() {
 export async function loadTranslations(entityType, ids, lang) {
   if (!ids.length) return {}
   const { data } = await supabase.from('message_translations')
-    .select('entity_id, field, translated_text, status, reviewed_at')
+    .select('id, entity_id, field, translated_text, status, reviewed_at, validation_issues')
     .eq('entity_type', entityType).eq('target_language', lang).in('entity_id', ids)
     .order('created_at', { ascending: true })
   const map = {}
   ;(data || []).forEach(r => { map[`${r.entity_id}:${r.field}`] = r })
   return map
+}
+
+// 请服务端翻译（同一条内容同一时间只请求一次；服务端已有译文会直接跳过）
+const _inflight = new Map()
+export function requestTranslation(entityType, entityId, force = false) {
+  const key = `${entityType}:${entityId}:${force ? 'f' : ''}`
+  if (_inflight.has(key)) return _inflight.get(key)
+  const p = supabase.functions.invoke('translate-message', { body: { entity_type: entityType, entity_id: entityId, force } })
+    .then(({ data, error }) => { if (error) throw error; return data })
+    .finally(() => { if (force) _inflight.delete(key) })
+  _inflight.set(key, p)
+  p.catch(() => _inflight.delete(key))
+  return p
+}
+// 保存后在背景翻译，不阻塞操作，失败也不影响保存
+export function translateInBackground(entityType, entityId) {
+  if (entityId) requestTranslation(entityType, entityId).catch(() => {})
+}
+
+export async function loadOneTranslation(entityType, entityId, field, lang) {
+  const { data } = await supabase.from('message_translations')
+    .select('id, entity_id, field, translated_text, status, reviewed_at, validation_issues')
+    .eq('entity_type', entityType).eq('entity_id', entityId).eq('field', field).eq('target_language', lang)
+    .order('created_at', { ascending: false }).limit(1)
+  return data?.[0] || null
 }
 
 export function isOverdue(task) {
