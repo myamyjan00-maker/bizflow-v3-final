@@ -1,3 +1,4 @@
+import { HUB_ENABLED } from '../lib/hub'
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { LogoIcon } from '../components/Logo'
@@ -35,6 +36,12 @@ export default function Login({ onLogin }) {
       }
       if (profile.status !== 'active') {
         setError('账号已停用，请联系管理员')
+        await supabase.auth.signOut()
+        setLoading(false); return
+      }
+
+      if (profile.role === 'staff' && !HUB_ENABLED) {
+        setError('员工功能暂停使用 / Fungsi staf digantung sementara')
         await supabase.auth.signOut()
         setLoading(false); return
       }
