@@ -89,7 +89,7 @@ export const COST_CATEGORIES = [
 
 export const FILE_CATS = ['IC (Owner)','SSM Document','Bank Document','ATM Card Photo','Others']
 
-export const ROLES = { super_admin:'Super Admin', admin:'Admin', agent:'Agent', viewer:'Viewer' }
+export const ROLES = { super_admin:'Super Admin', admin:'Admin', agent:'Agent', viewer:'Viewer', staff:'员工 Staff' }
 
 export const fmt = (d) => d ? new Date(d).toLocaleDateString('en-MY') : '—'
 export const fmtDateTime = (d) => d ? new Date(d).toLocaleString('en-MY') : '—'
