@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { supabase } from './lib/supabase'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Cases from './pages/Cases'
@@ -61,6 +62,26 @@ export default function App() {
   const [hubTaskId, setHubTaskId] = useState(null)
   const isStaff = currentUser?.role === 'staff'
 
+  // 同一个浏览器的分页共用一个登录：别的分页换了账号或退出时，这里的画面身份就不准了。
+  // 发现登录身份和画面上的账号不一致，就清掉画面身份，要求重新登录，避免以 A 的画面做 B 的操作。
+  useEffect(() => {
+    if (!currentUser) return
+    const check = (session) => {
+      if (!session || session.user?.id !== currentUser.auth_id) {
+        sessionStorage.removeItem('ssm_v3_user')
+        setCurrentUser(null)
+        alert('登录身份已在另一个分页变更，请重新登录。\nSesi log masuk telah bertukar di tab lain. Sila log masuk semula.')
+      }
+    }
+    supabase.auth.getSession().then(({ data }) => check(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) check(session)
+    })
+    const onFocus = () => supabase.auth.getSession().then(({ data }) => check(data.session))
+    window.addEventListener('focus', onFocus)
+    return () => { sub.subscription.unsubscribe(); window.removeEventListener('focus', onFocus) }
+  }, [currentUser?.auth_id])
+
   // 员工只有 Hub 页面
   useEffect(() => {
     if (isStaff && !page.startsWith('hub_')) setPage('hub_tasks')
@@ -73,9 +94,10 @@ export default function App() {
 
   const handleLogin = (user) => setCurrentUser(user)
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     sessionStorage.removeItem('ssm_v3_user')
     setCurrentUser(null)
+    await supabase.auth.signOut()
   }
 
   const goTo = (target, id, filter) => {
