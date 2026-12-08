@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Modal, Field, Inp, Sel, Textarea } from '../UI'
-import { guessLang, toLocalInput, fromLocalInput, errMsg } from '../../lib/hub'
+import { guessLang, toLocalInput, fromLocalInput, errMsg, translateInBackground } from '../../lib/hub'
 
 // 新建 / 编辑任务（只有老板）。新任务一律是草稿；「保存并发布」会再走状态机发布。
 export default function TaskForm({ task, sourceMessage, directory, cases, t, toast, onClose, onSaved }) {
@@ -45,6 +45,7 @@ export default function TaskForm({ task, sourceMessage, directory, cases, t, toa
           await supabase.from('communication_messages').update({ status: 'tasked', task_id: id }).eq('id', sourceMessage.id)
         }
       }
+      translateInBackground('task', id)
       if (publish) {
         const { error } = await supabase.rpc('hub_task_transition', { p_task: id, p_to: 'pending_acceptance', p_reason: null })
         if (error) throw error

@@ -239,8 +239,8 @@ function TaskDetail({ taskId, currentUser, hub, toast, nameOf, directory, caseBy
           </div>
         )}
 
-        <BilingualText text={task.title_original} lang={task.original_language} readerLang={lang} translation={tr[`${task.id}:title_original`]} settings={settings} t={t} className="font-medium" />
-        {task.body_original && <BilingualText text={task.body_original} lang={task.original_language} readerLang={lang} translation={tr[`${task.id}:body_original`]} settings={settings} t={t} />}
+        <BilingualText text={task.title_original} lang={task.original_language} readerLang={lang} translation={tr[`${task.id}:title_original`]} settings={settings} t={t} entityType="task" entityId={task.id} field="title_original" admin={admin} className="font-medium" />
+        {task.body_original && <BilingualText text={task.body_original} lang={task.original_language} readerLang={lang} translation={tr[`${task.id}:body_original`]} settings={settings} t={t} entityType="task" entityId={task.id} field="body_original" admin={admin} />}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           <Info label={t('assignee')} value={task.assignee_id ? (nameOf[task.assignee_id] || '—') : '—'} />
@@ -254,7 +254,7 @@ function TaskDetail({ taskId, currentUser, hub, toast, nameOf, directory, caseBy
         {source && (
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
             <p className="text-xs font-medium text-slate-500 mb-2">{PLATFORM_ICON[source.platform]} {t('source_message')} · {fmtDT(source.occurred_at || source.received_at, lang)}</p>
-            <BilingualText text={source.message_content} lang={source.original_language} readerLang={lang} translation={tr[`${source.id}:message_content`]} settings={settings} t={t} />
+            <BilingualText text={source.message_content} lang={source.original_language} readerLang={lang} translation={tr[`${source.id}:message_content`]} settings={settings} t={t} entityType="message" entityId={source.id} field="message_content" admin={admin} />
           </div>
         )}
 
@@ -282,7 +282,7 @@ function TaskDetail({ taskId, currentUser, hub, toast, nameOf, directory, caseBy
                   {u.proof_attachment_id && ' · 📎'}
                 </p>
                 {u.content_original && (
-                  <BilingualText text={u.content_original} lang={u.language} readerLang={lang} translation={tr[`${u.id}:content_original`]} settings={settings} t={t} className="mt-1" />
+                  <BilingualText text={u.content_original} lang={u.language} readerLang={lang} translation={tr[`${u.id}:content_original`]} settings={settings} t={t} entityType="task_update" entityId={u.id} field="content_original" admin={admin} className="mt-1" />
                 )}
               </div>
             ))}

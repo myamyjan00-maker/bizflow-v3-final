@@ -4,7 +4,7 @@ import { Modal, Field, Inp, Sel, Textarea } from '../../components/UI'
 import BilingualText from '../../components/hub/BilingualText'
 import TaskForm from '../../components/hub/TaskForm'
 import {
-  PLATFORM_ICON, checkFile, uploadHubFile, openHubFile, loadDirectory, loadTranslations,
+  PLATFORM_ICON, checkFile, uploadHubFile, openHubFile, loadDirectory, loadTranslations, translateInBackground, isHubAdmin,
   guessLang, fromLocalInput, fmtDT, errMsg,
 } from '../../lib/hub'
 
@@ -154,7 +154,8 @@ export default function HubInbox({ currentUser, hub, toast, onNavigate }) {
               </div>
               {sel.corrects_message_id && <p className="text-xs text-purple-600">↺ {t('correction_of')}</p>}
               <BilingualText text={sel.message_content} lang={sel.original_language} readerLang={lang}
-                translation={translations[`${sel.id}:message_content`]} settings={settings} t={t} />
+                translation={translations[`${sel.id}:message_content`]} settings={settings} t={t}
+                entityType="message" entityId={sel.id} field="message_content" admin={isHubAdmin(currentUser)} />
               {attachments[sel.id]?.length > 0 && (
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-slate-500">{t('file')}</p>
@@ -342,6 +343,7 @@ function ImportModal({ init, contacts, sources, t, toast, onClose, onSaved }) {
       for (const file of files) {
         await uploadHubFile(file, { messageId: msg.id })
       }
+      translateInBackground('message', msg.id)
       if (sourceId) await supabase.from('communication_sources').update({ last_message_at: new Date().toISOString() }).eq('id', sourceId)
       toast(t('saved'))
       onSaved(msg.id)
